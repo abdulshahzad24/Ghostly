@@ -26,6 +26,7 @@ import Vision
     private var agentTarget = ""
     weak var store: Store?
     var onThinkingChanged: ((Bool) -> Void)?
+    var onNeedLogin: (() -> Void)?
 
     /// Which brain is available, for the footer and for fallbacks.
     static var engine: (llm: Bool, note: String) {
@@ -64,7 +65,7 @@ import Vision
         if image == nil { snippet = "(an earlier text conversation)" }
         else { let img = image!; task = Task { facts = await Self.analyze(img) } }
         agentHistory = c.turns
-        agentTarget = Agent.current.kind.rawValue
+        agentTarget = Agent.current.target
     }
 
     /// A fresh on-device session has no memory, so remind it of the last few turns.
@@ -84,10 +85,11 @@ import Vision
     func ask(_ raw: String) {
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, (image != nil || snippet != nil), !thinking else { return }
+        let agent = Agent.current
+        if agent.kind != .onDevice && Login.blocked { onNeedLogin?(); return }
         question = ""; lastQuestion = q; answer = ""; thinking = true
         let activeStyle = Prefs.shared.style
         let ctxNote = sourceContext.aiNote
-        let agent = Agent.current
         if agent.kind != .onDevice { askAgent(agent, q, system: [activeStyle.persona, ctxNote].compactMap { $0 }.joined(separator: "\n")); return }
 
         if let text = snippet, image == nil {
@@ -159,12 +161,14 @@ import Vision
 
     /// The user's own agent CLI. History restarts if the destination changes, so nothing is replayed elsewhere.
     private func askAgent(_ agent: Agent, _ q: String, system: String) {
-        let target = agent.kind.rawValue
+        let target = agent.target
         if target != agentTarget { agentHistory = []; agentTarget = target }
         let img = image, text = snippet
         task = Task {
             let png = img.flatMap { downsampled(cgImage: $0, maxSide: 1568)?.representation(using: .png, properties: [:]) }
-            let prompt = text.map { q + "\n\nText snippet:\n\"" + $0 + "\"" } ?? q
+            var prompt = text.map { q + "\n\nText snippet:\n\"" + $0 + "\"" } ?? q
+            // A custom command with no {image} slot gets what Vision read from the selection instead.
+            if let img, !agent.takesImage { prompt += "\n\n" + Self.notes(await Self.analyze(img)) }
             var failed = false
             var reply: String
             do { reply = try await agent.send(system: system, prompt: prompt, png: png, history: agentHistory) }

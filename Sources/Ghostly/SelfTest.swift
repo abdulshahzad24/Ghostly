@@ -11,6 +11,21 @@ func featureSelfTest() {
     precondition(String(data: try! claude.input(system: "", prompt: "q", png: Data([1]), history: []), encoding: .utf8)!.contains("base64"))
     precondition(Agent.claudeResult("noise\n{\"type\":\"result\",\"result\":\"hi\"}\n")?.text == "hi")
 
+    let custom = Agent(kind: .custom, command: "/bin/cat -i {image} --say \"two words\" {prompt}")
+    precondition(custom.executable?.path == "/bin/cat" && custom.takesImage && custom.target != Agent(kind: .custom, command: "x").target)
+    precondition(custom.customArguments(prompt: "a; rm {image}", image: "p.png") == ["-i", "p.png", "--say", "two words", "a; rm {image}"])
+    precondition(custom.customArguments(prompt: "q", image: nil) == ["--say", "two words", "q"])
+    precondition(Agent(kind: .custom, command: "  ").executable == nil)
+
+    // A real run through the custom path (the unbundled test binary has no sign-in configured).
+    let done = DispatchSemaphore(value: 0)
+    Task.detached {
+        let reply = try? await Agent(kind: .custom, command: "/bin/cat").send(system: "s", prompt: "ping", png: nil, history: [])
+        precondition(reply == "s\n\nping", "custom command must get the question on stdin")
+        done.signal()
+    }
+    precondition(done.wait(timeout: .now() + 20) == .success, "custom command run hung")
+
     clipShelfSelfCheck()
     var hold = HoldDetector()
     precondition(hold.feed(down: true, sinceKey: 9, time: 0) == nil && hold.feed(down: true, sinceKey: 9, time: 0.4) == true)

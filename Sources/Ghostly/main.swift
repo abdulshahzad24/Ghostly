@@ -99,6 +99,7 @@ private let grabLog = Logger(subsystem: "app.ghostly.desktop", category: "grab")
 
     private func wireReactivity() {
         ask.store = store
+        ask.onNeedLogin = { [weak self] in self?.store.route = .account; self?.showMain() }
         host.paletteColor = store.current.color
         host.context = AppContext.from(NSWorkspace.shared.frontmostApplication)
 

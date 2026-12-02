@@ -36,9 +36,14 @@ Moodboard: infinite canvas, scroll to pan, ⌘-scroll or pinch to zoom, Shift-dr
 Settings → Agent: Claude Code or Codex, using the CLI sign-in already on this Mac (no API keys). The agent runs
 with no tools, MCP servers, hooks or plugins. The default is on-device.
 
+## Custom CLI
+
+Settings → Agent → Custom CLI: any command that prints its answer. The question goes to stdin, or replaces `{prompt}`;
+`{image}` becomes the selection's PNG path. No shell is used. Ghostly cannot disable a custom command's tools.
+
 ## Email sign-in (optional)
 
-Gates the Claude Code / Codex option behind an emailed code.
+Gates every agent (Claude Code, Codex, custom CLI) behind an emailed code. On-device answers need no account.
 
 1. Create a Supabase project. Under Authentication → SMTP, add your Brevo SMTP host, login and SMTP key (these stay in Supabase, never in the app).
 2. Under Authentication → Email templates, put `{{ .Token }}` in both the "Magic Link" and "Confirm signup" templates.

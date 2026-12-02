@@ -405,6 +405,8 @@ struct SettingsView: View {
 // MARK: Account
 
 struct AccountView: View {
+    @EnvironmentObject var store: Store
+    @State private var email = Login.email
     @ObservedObject var prefs = Prefs.shared
 
     private var initials: String {
@@ -421,18 +423,26 @@ struct AccountView: View {
                         .frame(width: 84, height: 84).background(Theme.surface3, in: Circle())
                     VStack(alignment: .leading, spacing: 12) {
                         field("NAME", "What should Ghostly call you?", $prefs.name)
-                        field("EMAIL", "you@example.com", $prefs.email)
                     }
                     .frame(maxWidth: 360)
                 }
                 .padding(.horizontal, 28)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    (Text("Cloud sign-in is ").font(.system(size: 18, weight: .medium)) + Text("coming.").font(.system(size: 18, design: .serif).italic()))
-                        .foregroundStyle(Theme.text)
-                    Text("Right now this is a local profile: Ghostly keeps your boards, palette and history on this Mac only. Signing in and syncing across devices need a Ghostly server, which isn't connected yet.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.subtext).fixedSize(horizontal: false, vertical: true)
-                    Button("Sign in") {}.buttonStyle(BoxButtonStyle(primary: true)).disabled(true).opacity(0.5)
+                    Text("Sign in").font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.text)
+                    if let login = Login.configured, email == nil {
+                        LoginForm(login: login) { email = Login.email; store.flash("Signed in") }
+                    } else if let email, Login.configured != nil {
+                        HStack {
+                            Text("Signed in as \(email)").font(.system(size: 12)).foregroundStyle(Theme.text)
+                            Button("Sign out") { UserDefaults.standard.removeObject(forKey: "loginEmail"); self.email = nil }.buttonStyle(BoxButtonStyle())
+                        }
+                        Button("Connect an agent…") { store.route = .settings }.buttonStyle(BoxButtonStyle(primary: true))
+                    } else {
+                        Text("This build has no sign-in. Connect an agent under Settings.").font(.system(size: 12)).foregroundStyle(Theme.subtext)
+                    }
+                    Text("Needed only to connect your own agent. Boards, palette and history stay on this Mac.")
+                        .font(.system(size: 11)).foregroundStyle(Theme.subtext).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(18).frame(maxWidth: 560, alignment: .leading)
                 .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.line, lineWidth: 1))
