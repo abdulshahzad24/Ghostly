@@ -1,0 +1,4 @@
+.build/
+build/
+supabase.config
+.DS_Store
